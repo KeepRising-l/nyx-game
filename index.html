@@ -1,167 +1,841 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>Nyx 打地鼠</title>
-<style>
-  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  body { background:linear-gradient(#87ceeb 0%, #b8e6f5 45%, #7ec850 45.2%, #5da83a 100%);
-         font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
-         min-height:100vh; display:flex; flex-direction:column; align-items:center;
-         padding:22px 12px; user-select:none; overflow-x:hidden; }
-  h1 { font-size:30px; color:#fff; text-shadow:2px 2px 0 rgba(0,0,0,.18); letter-spacing:3px; }
-  .sub { color:rgba(255,255,255,.9); font-size:13px; margin:4px 0 14px; text-shadow:1px 1px 0 rgba(0,0,0,.15); }
-  .bar { display:flex; gap:14px; margin-bottom:16px; }
-  .stat { background:rgba(255,255,255,.92); border-radius:12px; padding:8px 18px; text-align:center;
-          box-shadow:0 3px 0 rgba(0,0,0,.15); min-width:86px; }
-  .stat .label { font-size:12px; color:#888; }
-  .stat .val { font-size:22px; font-weight:700; color:#333; }
-  .stat .val.hot { color:#e63946; }
-  #board { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; width:min(420px,94vw); }
-  .hole { position:relative; aspect-ratio:1/0.92; cursor:pointer; }
-  .mound { position:absolute; left:0; right:0; bottom:0; height:34%;
-           background:radial-gradient(ellipse at 50% 30%, #8a5a33, #6b4226 70%);
-           border-radius:50%; box-shadow:inset 0 -6px 10px rgba(0,0,0,.35), 0 4px 6px rgba(0,0,0,.2); }
-  .mound::after { content:''; position:absolute; left:18%; right:18%; top:22%; height:52%;
-           background:#3d2412; border-radius:50%; }
-  .mole { position:absolute; left:50%; bottom:16%; width:62%; transform:translate(-50%,110%);
-          transition:transform .13s ease-out; pointer-events:none; z-index:2; }
-  .hole.up .mole { transform:translate(-50%,0); }
-  .hole.hit .mole { transform:translate(-50%,18%) rotate(-8deg); }
-  .star { position:absolute; left:50%; top:6%; transform:translateX(-50%); font-size:26px;
-          opacity:0; pointer-events:none; z-index:3; }
-  .hole.hit .star { animation:pop .45s ease-out; }
-  @keyframes pop { 0%{opacity:1; transform:translateX(-50%) scale(.6);}
-                   100%{opacity:0; transform:translateX(-50%) translateY(-34px) scale(1.5);} }
-  .btns { margin-top:20px; display:flex; gap:12px; }
-  button { background:#e63946; color:#fff; border:none; padding:12px 34px; font-size:16px; font-weight:700;
-           border-radius:999px; cursor:pointer; box-shadow:0 4px 0 #a41623; }
-  button:active { transform:translateY(3px); box-shadow:0 1px 0 #a41623; }
-  button:disabled { background:#999; box-shadow:0 4px 0 #666; }
-  .tip { color:rgba(255,255,255,.95); font-size:13px; margin-top:14px; text-shadow:1px 1px 0 rgba(0,0,0,.2); }
-  #overlay { position:fixed; inset:0; background:rgba(0,0,0,.45); display:none;
-             align-items:center; justify-content:center; z-index:10; }
-  .card { background:#fff; border-radius:20px; padding:32px 40px; text-align:center;
-          box-shadow:0 12px 40px rgba(0,0,0,.3); }
-  .card h2 { font-size:24px; margin-bottom:8px; }
-  .card .final { font-size:44px; font-weight:800; color:#e63946; margin:6px 0; }
-  .card p { color:#888; font-size:14px; margin-bottom:18px; }
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>WHAC · 09 — 打地鼠</title>
+  <style>
+    :root {
+      --bg-base: #0d0f14;
+      --surface-1: #171a22;
+      --surface-2: #1f2430;
+      --surface-well: #090b0f;
+      --border-subtle: rgba(255, 255, 255, 0.075);
+      --border-bright: rgba(255, 255, 255, 0.14);
+      --text-primary: #f4f1ea;
+      --text-secondary: #8c92a4;
+      --text-muted: #565c6e;
+      --accent-coral: #f06543;
+      --accent-coral-glow: rgba(240, 101, 67, 0.35);
+      --accent-gold: #f6c453;
+      --accent-gold-glow: rgba(246, 196, 83, 0.45);
+      --accent-mint: #5cd6a5;
+      --accent-danger: #ff4d5a;
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+      --font-mono: "SF Mono", ui-monospace, "Cascadia Code", Menlo, Consolas, monospace;
+      --radius-board: 28px;
+      --radius-card: 16px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+    html, body { width: 100%; height: 100%; min-height: 100dvh; overflow: hidden; background-color: var(--bg-base); color: var(--text-primary); font-family: var(--font-sans); touch-action: manipulation; }
+    body { display: flex; align-items: center; justify-content: center;
+      background-image: radial-gradient(circle at 50% -10%, rgba(240,101,67,0.14), transparent 52%),
+        radial-gradient(circle at 85% 95%, rgba(246,196,83,0.08), transparent 45%),
+        radial-gradient(rgba(255,255,255,0.038) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 24px 24px;
+      padding: max(12px, env(safe-area-inset-top)) 14px max(12px, env(safe-area-inset-bottom)); }
+    #fx-canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 60; }
+    #float-layer { position: fixed; inset: 0; pointer-events: none; z-index: 65; overflow: hidden; }
+    .app { width: min(100%, 448px); display: flex; flex-direction: column; gap: 12px; position: relative; z-index: 10; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; padding: 0 4px; }
+    .brand { display: flex; align-items: baseline; gap: 10px; }
+    .brand-code { font-family: var(--font-mono); font-size: 13px; font-weight: 700; letter-spacing: 0.16em; color: var(--text-primary); display: flex; align-items: center; gap: 8px; }
+    .brand-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent-coral); box-shadow: 0 0 12px var(--accent-coral); transition: background 0.3s, box-shadow 0.3s; }
+    .brand-dot.is-playing { background: var(--accent-mint); box-shadow: 0 0 12px var(--accent-mint); }
+    .brand-dot.is-frenzy { background: var(--accent-danger); box-shadow: 0 0 14px var(--accent-danger); animation: dotPulse 0.45s infinite alternate; }
+    @keyframes dotPulse { from { transform: scale(0.9); opacity: 0.7; } to { transform: scale(1.25); opacity: 1; } }
+    .brand-sub { font-size: 12px; color: var(--text-secondary); letter-spacing: 0.04em; }
+    .icon-btn { width: 36px; height: 36px; border-radius: 11px; border: 1px solid var(--border-subtle);
+      background: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.015));
+      color: var(--text-secondary); display: grid; place-items: center; cursor: pointer;
+      transition: transform 0.14s ease, color 0.2s, border-color 0.2s, background 0.2s; }
+    .icon-btn:hover { color: var(--text-primary); border-color: var(--border-bright); }
+    .icon-btn:active { transform: scale(0.92); }
+    .icon-btn.is-muted { color: var(--text-muted); }
+    .hud { display: grid; grid-template-columns: 1fr 1.15fr 1fr; gap: 10px; }
+    .stat-card { background: linear-gradient(180deg, #1a1e28 0%, #141720 100%); border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-card); padding: 11px 12px 10px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 8px 20px rgba(0,0,0,0.28);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; overflow: hidden; }
+    .stat-label { font-size: 10px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 3px; }
+    .stat-value { font-family: var(--font-mono); font-size: clamp(22px, 5.5vw, 27px); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.05; color: var(--text-primary); transition: transform 0.15s cubic-bezier(0.22,1.5,0.36,1), color 0.2s; }
+    .stat-value.bump { transform: scale(1.16); color: #ffffff; }
+    .stat-value.gold-bump { transform: scale(1.22); color: var(--accent-gold); }
+    .stat-value.is-best { color: var(--accent-gold); }
+    .stat-value.is-urgent { color: var(--accent-danger); animation: urgentPulse 0.5s ease-in-out infinite alternate; }
+    @keyframes urgentPulse { from { transform: scale(1); } to { transform: scale(1.08); } }
+    .time-track { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255,255,255,0.06); }
+    .time-fill { height: 100%; width: 100%; transform-origin: left center; background: linear-gradient(90deg, var(--accent-coral), var(--accent-gold)); transition: background 0.3s; }
+    .time-fill.is-urgent { background: linear-gradient(90deg, #ff3b4e, #ff825c); box-shadow: 0 0 10px rgba(255,77,90,0.8); }
+    .status-strip { height: 26px; display: flex; align-items: center; justify-content: space-between; padding: 0 6px; font-size: 12px; }
+    .phase-badge { display: inline-flex; align-items: center; gap: 6px; color: var(--text-secondary); font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; }
+    .phase-bars { display: inline-flex; gap: 3px; align-items: flex-end; height: 11px; }
+    .phase-bar { width: 3px; border-radius: 2px; background: rgba(255,255,255,0.14); transition: background 0.3s, box-shadow 0.3s; }
+    .phase-bar:nth-child(1) { height: 5px; } .phase-bar:nth-child(2) { height: 8px; } .phase-bar:nth-child(3) { height: 11px; }
+    .phase-bars[data-level="1"] .phase-bar:nth-child(1) { background: var(--accent-mint); }
+    .phase-bars[data-level="2"] .phase-bar:nth-child(1), .phase-bars[data-level="2"] .phase-bar:nth-child(2) { background: var(--accent-gold); }
+    .phase-bars[data-level="3"] .phase-bar { background: var(--accent-danger); box-shadow: 0 0 6px rgba(255,77,90,0.7); }
+    .combo-pill { font-family: var(--font-mono); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; padding: 3px 10px; border-radius: 999px;
+      background: rgba(246,196,83,0.14); border: 1px solid rgba(246,196,83,0.35); color: var(--accent-gold);
+      opacity: 0; transform: translateY(4px) scale(0.92); transition: opacity 0.2s, transform 0.22s cubic-bezier(0.22,1.5,0.36,1); }
+    .combo-pill.is-visible { opacity: 1; transform: translateY(0) scale(1); }
+    .board-chassis { position: relative; width: min(100%, 448px, 58dvh); aspect-ratio: 1/1; margin: 0 auto;
+      padding: clamp(12px, 3.4vw, 20px); border-radius: var(--radius-board);
+      background: radial-gradient(120% 90% at 50% 0%, rgba(255,255,255,0.055), transparent 55%), linear-gradient(180deg, #1d212c 0%, #141720 100%);
+      border: 1px solid rgba(255,255,255,0.09);
+      box-shadow: inset 0 1px 1px rgba(255,255,255,0.12), inset 0 -10px 24px rgba(0,0,0,0.45), 0 28px 60px rgba(0,0,0,0.65), 0 4px 14px rgba(0,0,0,0.4);
+      will-change: transform; }
+    .screw { position: absolute; width: 6px; height: 6px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #3d4354, #14171f);
+      box-shadow: inset 0 1px 1px rgba(0,0,0,0.8), 0 1px 0 rgba(255,255,255,0.08); pointer-events: none; }
+    .screw.tl { top: 11px; left: 11px; } .screw.tr { top: 11px; right: 11px; }
+    .screw.bl { bottom: 11px; left: 11px; } .screw.br { bottom: 11px; right: 11px; }
+    .board-chassis.shake-sm { animation: shakeSm 0.16s cubic-bezier(0.36,0.07,0.19,0.97); }
+    .board-chassis.shake-lg { animation: shakeLg 0.26s cubic-bezier(0.36,0.07,0.19,0.97); }
+    @keyframes shakeSm { 0%,100% { transform: translate3d(0,0,0); } 25% { transform: translate3d(-2.5px,2px,0); } 55% { transform: translate3d(2.5px,-1.5px,0); } 80% { transform: translate3d(-1px,1px,0); } }
+    @keyframes shakeLg { 0%,100% { transform: translate3d(0,0,0) rotate(0deg); } 20% { transform: translate3d(-5px,3.5px,0) rotate(-0.6deg); } 45% { transform: translate3d(5px,-3px,0) rotate(0.6deg); } 70% { transform: translate3d(-3px,2px,0) rotate(-0.3deg); } 88% { transform: translate3d(2px,-1px,0) rotate(0.15deg); } }
+    .grid { width: 100%; height: 100%; display: grid; grid-template-columns: repeat(3,1fr); grid-template-rows: repeat(3,1fr); gap: clamp(8px, 2.2vw, 14px); }
+    .hole { position: relative; border-radius: 20px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.028) 0%, rgba(0,0,0,0.12) 100%);
+      border: 1px solid rgba(255,255,255,0.045); box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
+      cursor: pointer; touch-action: manipulation; transition: border-color 0.2s, background 0.2s; }
+    .hole.is-active { border-color: rgba(240,101,67,0.24); }
+    .hole.is-active.is-gold { border-color: rgba(246,196,83,0.42); background: radial-gradient(circle at 50% 62%, rgba(246,196,83,0.11), rgba(0,0,0,0.12) 70%); }
+    .hole-pit { position: absolute; left: 10%; right: 10%; bottom: 10%; height: 36%; border-radius: 50%;
+      background: radial-gradient(ellipse at 50% 62%, #040507 20%, #0b0d13 78%, #151923 100%);
+      box-shadow: inset 0 10px 18px rgba(0,0,0,0.95), inset 0 -2px 6px rgba(255,255,255,0.05), 0 2px 0 rgba(255,255,255,0.075);
+      pointer-events: none; overflow: hidden; }
+    .hole-glow { position: absolute; inset: 0; border-radius: 50%; opacity: 0; transition: opacity 0.22s ease;
+      background: radial-gradient(ellipse at 50% 55%, rgba(240,101,67,0.45), transparent 72%); }
+    .hole.is-active .hole-glow { opacity: 1; }
+    .hole.is-active.is-gold .hole-glow { background: radial-gradient(ellipse at 50% 55%, rgba(246,196,83,0.72), transparent 72%); }
+    .hit-ring { position: absolute; left: 10%; right: 10%; bottom: 10%; height: 36%; border-radius: 50%;
+      border: 2px solid var(--accent-coral); opacity: 0; pointer-events: none; transform: scale(0.75); z-index: 4; }
+    .hit-ring.pulse-normal { border-color: var(--accent-coral); animation: ringExpand 0.36s cubic-bezier(0.16,1,0.3,1) forwards; }
+    .hit-ring.pulse-gold { border-color: var(--accent-gold); border-width: 2.5px; animation: ringExpand 0.44s cubic-bezier(0.16,1,0.3,1) forwards; }
+    .hit-ring.pulse-miss { border-color: rgba(255,255,255,0.22); border-width: 1.5px; animation: ringMiss 0.26s ease-out forwards; }
+    @keyframes ringExpand { 0% { opacity: 0.95; transform: scale(0.8); } 100% { opacity: 0; transform: scale(1.55); } }
+    @keyframes ringMiss { 0% { opacity: 0.65; transform: scale(0.85); } 100% { opacity: 0; transform: scale(1.18); } }
+    .mole-clip { position: absolute; left: 10%; right: 10%; top: -10%; bottom: 10%; overflow: hidden;
+      border-radius: 0 0 50% 50% / 0 0 18% 18%; pointer-events: none; z-index: 2;
+      display: flex; align-items: flex-end; justify-content: center; }
+    .mole { width: 88%; aspect-ratio: 120/125; transform: translate3d(0,108%,0) scale(0.9,1.06);
+      transform-origin: 50% 92%; transition: transform 0.17s cubic-bezier(0.45,0,0.85,0.6);
+      will-change: transform, filter; filter: drop-shadow(0 8px 10px rgba(0,0,0,0.55)); }
+    .hole.is-active .mole { transform: translate3d(0,6%,0) scale(1,1); transition: transform 0.24s cubic-bezier(0.22,1.38,0.36,1); }
+    .hole.is-hit .mole { transform: translate3d(0,22%,0) scale(1.18,0.76); transition: transform 0.08s cubic-bezier(0.22,1,0.36,1);
+      filter: brightness(1.28) drop-shadow(0 4px 8px rgba(0,0,0,0.65)); }
+    .mole svg { width: 100%; height: 100%; display: block; overflow: visible; }
+    .mole .gold-only { display: none; }
+    .hole.is-gold .mole .gold-only { display: block; }
+    .hole.is-gold .mole .normal-only { display: none; }
+    .mole .face-hit { opacity: 0; }
+    .hole.is-hit .mole .face-normal { opacity: 0; }
+    .hole.is-hit .mole .face-hit { opacity: 1; }
+    .hole.is-active.is-gold .mole { filter: drop-shadow(0 0 14px rgba(246,196,83,0.55)) drop-shadow(0 8px 10px rgba(0,0,0,0.5)); }
+    .crown-sparkle { transform-origin: 60px 10px; animation: sparkleFloat 1.2s ease-in-out infinite alternate; }
+    @keyframes sparkleFloat { from { transform: scale(0.88) rotate(-8deg); opacity: 0.75; } to { transform: scale(1.14) rotate(8deg); opacity: 1; } }
+    .hole-lip { position: absolute; left: 10%; right: 10%; bottom: 10%; height: 36%; border-radius: 50%;
+      pointer-events: none; z-index: 3; border-bottom: 2px solid rgba(255,255,255,0.11);
+      box-shadow: 0 3px 6px rgba(0,0,0,0.45); clip-path: inset(50% -4px -8px -4px); }
+    .float-score { position: fixed; font-family: var(--font-mono); font-weight: 800; font-size: 22px; letter-spacing: -0.02em;
+      pointer-events: none; transform: translate(-50%,-50%); text-shadow: 0 4px 14px rgba(0,0,0,0.75);
+      will-change: transform, opacity; animation: floatUp 0.68s cubic-bezier(0.16,1,0.3,1) forwards; }
+    .float-score.normal { color: #fff5ea; }
+    .float-score.gold { font-size: 28px; color: var(--accent-gold); text-shadow: 0 0 18px rgba(246,196,83,0.75), 0 4px 12px rgba(0,0,0,0.8); }
+    @keyframes floatUp { 0% { opacity: 0; transform: translate(-50%,-20%) scale(0.55); }
+      18% { opacity: 1; transform: translate(-50%,-68%) scale(1.15); }
+      100% { opacity: 0; transform: translate(-50%,-175%) scale(0.95); } }
+    .footer-legend { display: flex; align-items: center; justify-content: center; gap: 20px; font-size: 12px; color: var(--text-secondary); padding-top: 2px; }
+    .legend-item { display: inline-flex; align-items: center; gap: 7px; }
+    .legend-swatch { width: 10px; height: 10px; border-radius: 50%; }
+    .legend-swatch.normal { background: linear-gradient(135deg, #f58a66, #c94e31); box-shadow: 0 0 8px rgba(240,101,67,0.45); }
+    .legend-swatch.gold { background: linear-gradient(135deg, #fff1a8, #d9951f); box-shadow: 0 0 8px rgba(246,196,83,0.6); }
+    .legend-pts { font-family: var(--font-mono); font-weight: 700; color: var(--text-primary); }
+    .legend-pts.gold { color: var(--accent-gold); }
+    .overlay { position: absolute; inset: 0; z-index: 25; border-radius: var(--radius-board);
+      background: rgba(13,15,20,0.78); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 24px; text-align: center; opacity: 1; transition: opacity 0.25s ease, transform 0.25s ease; }
+    .overlay.is-hidden { opacity: 0; pointer-events: none; transform: scale(0.97); }
+    .overlay-badge { font-family: var(--font-mono); font-size: 11px; font-weight: 700; letter-spacing: 0.14em;
+      text-transform: uppercase; padding: 5px 12px; border-radius: 999px; margin-bottom: 12px;
+      color: var(--accent-coral); background: rgba(240,101,67,0.12); border: 1px solid rgba(240,101,67,0.3); }
+    .overlay-badge.is-record { color: var(--accent-gold); background: rgba(246,196,83,0.16);
+      border-color: rgba(246,196,83,0.45); box-shadow: 0 0 20px rgba(246,196,83,0.2); }
+    .overlay-title { font-size: clamp(24px, 6.5vw, 30px); font-weight: 800; letter-spacing: -0.02em; margin-bottom: 8px; color: var(--text-primary); }
+    .overlay-desc { font-size: 13px; line-height: 1.6; color: var(--text-secondary); max-width: 260px; margin-bottom: 22px; }
+    .result-score { font-family: var(--font-mono); font-size: clamp(44px, 12vw, 56px); font-weight: 800; line-height: 1;
+      letter-spacing: -0.03em; margin: 4px 0 18px;
+      background: linear-gradient(180deg, #ffffff 15%, #c9ccd6 100%);
+      -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .result-score.is-record { background: linear-gradient(180deg, #fff5c4 10%, #f5b93a 100%); -webkit-background-clip: text; background-clip: text; }
+    .result-grid { width: 100%; max-width: 280px; display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-bottom: 22px; }
+    .result-cell { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.07); border-radius: 12px; padding: 9px 6px; }
+    .result-cell-val { font-family: var(--font-mono); font-size: 17px; font-weight: 700; color: var(--text-primary); }
+    .result-cell-val.gold { color: var(--accent-gold); }
+    .result-cell-key { font-size: 10px; color: var(--text-secondary); margin-top: 2px; }
+    .btn-primary { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      min-width: 176px; height: 48px; padding: 0 28px; border: none; border-radius: 14px;
+      font-family: var(--font-sans); font-size: 15px; font-weight: 700; letter-spacing: 0.04em; color: #14110f;
+      background: linear-gradient(180deg, #f9e8c9 0%, #f2b969 100%);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.7), 0 4px 0 #b87c2d, 0 12px 26px rgba(242,185,105,0.3);
+      cursor: pointer; transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.2s; }
+    .btn-primary:hover { filter: brightness(1.05); }
+    .btn-primary:active { transform: translateY(3px);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.5), 0 1px 0 #b87c2d, 0 4px 12px rgba(242,185,105,0.22); }
+    .preview-duo { display: flex; align-items: flex-end; justify-content: center; gap: 18px; margin-bottom: 16px; }
+    .preview-chip { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+    .preview-avatar { width: 56px; height: 56px; border-radius: 16px; background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08); padding: 6px 6px 0; overflow: hidden;
+      display: flex; align-items: flex-end; justify-content: center; }
+    .preview-avatar.gold { background: rgba(246,196,83,0.09); border-color: rgba(246,196,83,0.28); }
+    .preview-avatar svg { width: 100%; height: 100%; }
+    .preview-pts { font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: var(--text-secondary); }
+    .preview-pts.gold { color: var(--accent-gold); }
+    @media (max-height: 670px) {
+      .app { gap: 8px; } .stat-card { padding: 8px 10px 7px; }
+      .board-chassis { width: min(100%, 400px, 54dvh); padding: 12px; }
+      .preview-duo { margin-bottom: 10px; } .overlay-desc { margin-bottom: 14px; }
+    }
+  </style>
 </head>
 <body>
-<h1>🔨 打地鼠</h1>
-<div class="sub">nyx.vc.ci · 60 秒，敲得越快分越高</div>
-<div class="bar">
-  <div class="stat"><div class="label">得分</div><div class="val" id="score">0</div></div>
-  <div class="stat"><div class="label">时间</div><div class="val" id="time">60</div></div>
-  <div class="stat"><div class="label">最高</div><div class="val" id="best">0</div></div>
-</div>
-<div id="board"></div>
-<div class="btns"><button id="startBtn">开始游戏</button></div>
-<div class="tip">地鼠冒头就敲它！金色地鼠 30 分，普通 10 分</div>
-<div id="overlay"><div class="card">
-  <h2>⏰ 时间到！</h2>
-  <div class="final" id="finalScore">0</div>
-  <p id="finalMsg"></p>
-  <button id="againBtn">再来一局</button>
-</div></div>
-<script>
-const board=document.getElementById('board');
-const moleSVG=gold=>`
-<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-  <ellipse cx="50" cy="58" rx="34" ry="38" fill="${gold?'#f4b942':'#9c6b4f'}"/>
-  <ellipse cx="50" cy="74" rx="20" ry="20" fill="${gold?'#ffe3a3':'#d9b48f'}"/>
-  <circle cx="26" cy="26" r="10" fill="${gold?'#f4b942':'#9c6b4f'}"/>
-  <circle cx="74" cy="26" r="10" fill="${gold?'#f4b942':'#9c6b4f'}"/>
-  <circle cx="26" cy="26" r="5" fill="#e8a0a0"/>
-  <circle cx="74" cy="26" r="5" fill="#e8a0a0"/>
-  <circle cx="38" cy="48" r="5" fill="#222"/>
-  <circle cx="62" cy="48" r="5" fill="#222"/>
-  <circle cx="40" cy="46" r="1.8" fill="#fff"/>
-  <circle cx="64" cy="46" r="1.8" fill="#fff"/>
-  <ellipse cx="50" cy="60" rx="7" ry="5" fill="#e5637a"/>
-  <rect x="44" y="68" width="12" height="10" rx="2" fill="#fff" stroke="#ccc"/>
-  <line x1="50" y1="68" x2="50" y2="78" stroke="#ccc"/>
-  ${gold?'<text x="50" y="18" font-size="16" text-anchor="middle">👑</text>':''}
-</svg>`;
-const holes=[];
-for(let i=0;i<9;i++){
-  const h=document.createElement('div');h.className='hole';
-  h.innerHTML=`<div class="star">💥</div><div class="mole"></div><div class="mound"></div>`;
-  h.addEventListener('pointerdown',()=>whack(i));
-  board.appendChild(h);holes.push(h);
-}
-let score=0,timeLeft=60,playing=false,spawnTimer=null,countTimer=null;
-let best=+localStorage.getItem('nyx-mole-best')||0;
-document.getElementById('best').textContent=best;
-const active=new Map();
-function spawn(){
-  if(!playing)return;
-  const free=holes.map((_,i)=>i).filter(i=>!active.has(i));
-  if(free.length){
-    const i=free[Math.floor(Math.random()*free.length)];
-    const gold=Math.random()<0.12;
-    holes[i].querySelector('.mole').innerHTML=moleSVG(gold);
-    holes[i].classList.add('up');
-    const stay=Math.max(420,950-(60-timeLeft)*9)+Math.random()*250;
-    active.set(i,{gold,timer:setTimeout(()=>hide(i),stay)});
-  }
-  const gap=Math.max(280,640-(60-timeLeft)*6)+Math.random()*220;
-  spawnTimer=setTimeout(spawn,gap);
-}
-function hide(i){
-  const a=active.get(i);if(!a)return;
-  clearTimeout(a.timer);active.delete(i);
-  holes[i].classList.remove('up','hit');
-}
-function whack(i){
-  if(!playing||!active.has(i))return;
-  const a=active.get(i);
-  score+=a.gold?30:10;
-  document.getElementById('score').textContent=score;
-  holes[i].classList.add('hit');
-  holes[i].querySelector('.star').textContent=a.gold?'⭐':'💥';
-  clearTimeout(a.timer);active.delete(i);
-  setTimeout(()=>holes[i].classList.remove('up','hit'),180);
-  if(navigator.vibrate)navigator.vibrate(18);
-}
-function start(){
-  score=0;timeLeft=60;playing=true;
-  document.getElementById('score').textContent=0;
-  document.getElementById('time').textContent=60;
-  document.getElementById('time').classList.remove('hot');
-  document.getElementById('overlay').style.display='none';
-  const btn=document.getElementById('startBtn');
-  btn.disabled=true;btn.textContent='游戏中…';
-  holes.forEach((_,i)=>hide(i));
-  spawn();
-  countTimer=setInterval(()=>{
-    timeLeft--;
-    const t=document.getElementById('time');
-    t.textContent=timeLeft;
-    if(timeLeft<=10)t.classList.add('hot');
-    if(timeLeft<=0)end();
-  },1000);
-}
-function end(){
-  playing=false;
-  clearTimeout(spawnTimer);clearInterval(countTimer);
-  holes.forEach((_,i)=>hide(i));
-  const btn=document.getElementById('startBtn');
-  btn.disabled=false;btn.textContent='开始游戏';
-  let msg='手速不错！';
-  if(score>best){best=score;localStorage.setItem('nyx-mole-best',best);
-    document.getElementById('best').textContent=best;msg='🎉 新纪录！';}
-  else if(score>=300)msg='地鼠克星！';
-  else if(score<100)msg='地鼠们表示很开心 😏';
-  document.getElementById('finalScore').textContent=score+' 分';
-  document.getElementById('finalMsg').textContent=msg+' 最高纪录 '+best+' 分';
-  document.getElementById('overlay').style.display='flex';
-}
-document.getElementById('startBtn').onclick=start;
-document.getElementById('againBtn').onclick=start;
-holes.forEach(h=>h.querySelector('.mole').innerHTML=moleSVG(false));
-</script>
+  <svg width="0" height="0" style="position:absolute; pointer-events:none;" aria-hidden="true">
+    <defs>
+      <radialGradient id="moleNormalBody" cx="36%" cy="24%" r="76%">
+        <stop offset="0%" stop-color="#ff9975" /><stop offset="48%" stop-color="#e56343" /><stop offset="100%" stop-color="#9e331c" />
+      </radialGradient>
+      <linearGradient id="moleNormalBelly" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#fae9d7" /><stop offset="100%" stop-color="#d8b99e" />
+      </linearGradient>
+      <linearGradient id="moleNormalSnout" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#fff4e8" /><stop offset="100%" stop-color="#e6cab0" />
+      </linearGradient>
+      <radialGradient id="moleNormalEar" cx="40%" cy="35%" r="70%">
+        <stop offset="0%" stop-color="#f27a57" /><stop offset="100%" stop-color="#9a311a" />
+      </radialGradient>
+      <radialGradient id="moleGoldBody" cx="34%" cy="22%" r="76%">
+        <stop offset="0%" stop-color="#fff8cc" /><stop offset="35%" stop-color="#f8cb54" />
+        <stop offset="76%" stop-color="#c9891b" /><stop offset="100%" stop-color="#7c4c08" />
+      </radialGradient>
+      <linearGradient id="moleGoldBelly" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#fffbe0" /><stop offset="100%" stop-color="#edd180" />
+      </linearGradient>
+      <linearGradient id="moleGoldCrown" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#fff9d2" /><stop offset="50%" stop-color="#ffd04d" /><stop offset="100%" stop-color="#b87612" />
+      </linearGradient>
+      <radialGradient id="moleGoldEar" cx="40%" cy="35%" r="70%">
+        <stop offset="0%" stop-color="#ffdf7a" /><stop offset="100%" stop-color="#9e650d" />
+      </radialGradient>
+    </defs>
+  </svg>
+  <canvas id="fx-canvas"></canvas>
+  <div id="float-layer"></div>
+  <main class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-code"><span class="brand-dot" id="status-dot"></span>WHAC·09</span>
+        <span class="brand-sub">打地鼠</span>
+      </div>
+      <button class="icon-btn" id="sound-btn" type="button" aria-label="切换音效" title="切换音效">
+        <svg id="sound-icon-on" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+        <svg id="sound-icon-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <line x1="23" y1="9" x2="17" y2="15"></line>
+          <line x1="17" y1="9" x2="23" y2="15"></line>
+        </svg>
+      </button>
+    </header>
+    <section class="hud" aria-label="游戏数据">
+      <div class="stat-card"><span class="stat-label">SCORE</span><span class="stat-value" id="score-val">0</span></div>
+      <div class="stat-card"><span class="stat-label">TIME</span><span class="stat-value" id="time-val">60</span>
+        <div class="time-track"><div class="time-fill" id="time-fill"></div></div></div>
+      <div class="stat-card"><span class="stat-label">BEST</span><span class="stat-value is-best" id="best-val">0</span></div>
+    </section>
+    <div class="status-strip">
+      <div class="phase-badge">
+        <span class="phase-bars" id="phase-bars" data-level="1">
+          <span class="phase-bar"></span><span class="phase-bar"></span><span class="phase-bar"></span>
+        </span>
+        <span id="phase-text">READY</span>
+      </div>
+      <div class="combo-pill" id="combo-pill">COMBO ×0</div>
+    </div>
+    <section class="board-chassis" id="board-chassis" aria-label="打地鼠九宫格">
+      <span class="screw tl"></span><span class="screw tr"></span><span class="screw bl"></span><span class="screw br"></span>
+      <div class="grid" id="grid"></div>
+      <div class="overlay" id="overlay">
+        <div id="view-start">
+          <div class="preview-duo">
+            <div class="preview-chip"><div class="preview-avatar" id="preview-normal"></div><span class="preview-pts">+10 PTS</span></div>
+            <div class="preview-chip"><div class="preview-avatar gold" id="preview-gold"></div><span class="preview-pts gold">+30 PTS</span></div>
+          </div>
+          <h1 class="overlay-title">准备出击</h1>
+          <p class="overlay-desc">60 秒限时挑战，节奏随时间加快。<br>盯紧金色皇冠地鼠，赢取三倍高分。</p>
+          <button class="btn-primary" id="start-btn" type="button">开始游戏</button>
+        </div>
+        <div id="view-end" style="display:none;">
+          <div class="overlay-badge" id="end-badge">TIME UP</div>
+          <div class="result-score" id="end-score">0</div>
+          <div class="result-grid">
+            <div class="result-cell"><div class="result-cell-val" id="end-normal">0</div><div class="result-cell-key">普通击中</div></div>
+            <div class="result-cell"><div class="result-cell-val gold" id="end-gold">0</div><div class="result-cell-key">金色击中</div></div>
+            <div class="result-cell"><div class="result-cell-val" id="end-combo">0</div><div class="result-cell-key">最高连击</div></div>
+          </div>
+          <button class="btn-primary" id="restart-btn" type="button">再来一局</button>
+        </div>
+      </div>
+    </section>
+    <footer class="footer-legend">
+      <span class="legend-item"><span class="legend-swatch normal"></span><span>普通地鼠</span><span class="legend-pts">+10</span></span>
+      <span class="legend-item"><span class="legend-swatch gold"></span><span>金色地鼠</span><span class="legend-pts gold">+30</span></span>
+    </footer>
+  </main>
+  <script>
+    (() => {
+      'use strict';
+      const GAME_DURATION = 60;
+      const HOLE_COUNT = 9;
+      const SCORE_NORMAL = 10;
+      const SCORE_GOLD = 30;
+      const STORAGE_KEY = 'whac09_high_score';
+
+      function createMoleSVG(variant = 'dynamic') {
+        const isStaticGold = variant === 'gold';
+        const isStaticNormal = variant === 'normal';
+        const normalPart = `
+          <g class="${isStaticGold ? '' : 'normal-only'}" ${isStaticGold ? 'style="display:none"' : ''}>
+            <circle cx="25" cy="46" r="10.5" fill="url(#moleNormalEar)" />
+            <circle cx="25" cy="46" r="5" fill="#702213" opacity="0.55" />
+            <circle cx="95" cy="46" r="10.5" fill="url(#moleNormalEar)" />
+            <circle cx="95" cy="46" r="5" fill="#702213" opacity="0.55" />
+            <path d="M 20 125 L 20 66 C 20 34, 39 22, 60 22 C 81 22, 100 34, 100 66 L 100 125 Z" fill="url(#moleNormalBody)" />
+            <ellipse cx="47" cy="36" rx="15" ry="6.5" transform="rotate(-18 47 36)" fill="#ffffff" opacity="0.24" />
+            <ellipse cx="60" cy="116" rx="25" ry="24" fill="url(#moleNormalBelly)" opacity="0.95" />
+            <ellipse cx="32" cy="72" rx="6.5" ry="3.8" fill="#ffb199" opacity="0.48" />
+            <ellipse cx="88" cy="72" rx="6.5" ry="3.8" fill="#ffb199" opacity="0.48" />
+            <ellipse cx="60" cy="75" rx="15.5" ry="11.5" fill="url(#moleNormalSnout)" />
+            <ellipse cx="30" cy="100" rx="10.5" ry="7.2" transform="rotate(-18 30 100)" fill="#f49374" />
+            <ellipse cx="90" cy="100" rx="10.5" ry="7.2" transform="rotate(18 90 100)" fill="#f49374" />
+          </g>`;
+        const goldPart = `
+          <g class="${isStaticNormal ? '' : 'gold-only'}" ${isStaticNormal ? 'style="display:none"' : (isStaticGold ? 'style="display:block"' : '')}>
+            <g class="crown-sparkle">
+              <path d="M 43 24 L 39 10 L 51 16 L 60 4 L 69 16 L 81 10 L 77 24 Z" fill="url(#moleGoldCrown)" stroke="#fff6c4" stroke-width="1.2" stroke-linejoin="round" />
+              <circle cx="60" cy="17.5" r="2.6" fill="#ff5a45" />
+            </g>
+            <circle cx="25" cy="46" r="10.5" fill="url(#moleGoldEar)" />
+            <circle cx="25" cy="46" r="5" fill="#6b4205" opacity="0.55" />
+            <circle cx="95" cy="46" r="10.5" fill="url(#moleGoldEar)" />
+            <circle cx="95" cy="46" r="5" fill="#6b4205" opacity="0.55" />
+            <path d="M 20 125 L 20 66 C 20 34, 39 22, 60 22 C 81 22, 100 34, 100 66 L 100 125 Z" fill="url(#moleGoldBody)" />
+            <ellipse cx="46" cy="36" rx="16" ry="7" transform="rotate(-18 46 36)" fill="#ffffff" opacity="0.42" />
+            <path d="M 86 48 Q 92 65 90 88" stroke="#fff8cc" stroke-width="2.2" stroke-linecap="round" fill="none" opacity="0.35" />
+            <ellipse cx="60" cy="116" rx="25" ry="24" fill="url(#moleGoldBelly)" opacity="0.92" />
+            <ellipse cx="32" cy="72" rx="6.5" ry="3.8" fill="#ff8f5c" opacity="0.42" />
+            <ellipse cx="88" cy="72" rx="6.5" ry="3.8" fill="#ff8f5c" opacity="0.42" />
+            <ellipse cx="60" cy="75" rx="15.5" ry="11.5" fill="#fff9e3" />
+            <ellipse cx="30" cy="100" rx="10.5" ry="7.2" transform="rotate(-18 30 100)" fill="#ffdf7a" />
+            <ellipse cx="90" cy="100" rx="10.5" ry="7.2" transform="rotate(18 90 100)" fill="#ffdf7a" />
+          </g>`;
+        return `
+          <svg viewBox="0 0 120 125" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            ${normalPart}
+            ${goldPart}
+            <g class="face-normal">
+              <ellipse cx="43" cy="60" rx="5.2" ry="6.2" fill="#1b1412" />
+              <circle cx="41.2" cy="57.6" r="2" fill="#ffffff" />
+              <circle cx="44.8" cy="62.2" r="0.9" fill="#ffffff" opacity="0.7" />
+              <ellipse cx="77" cy="60" rx="5.2" ry="6.2" fill="#1b1412" />
+              <circle cx="75.2" cy="57.6" r="2" fill="#ffffff" />
+              <circle cx="78.8" cy="62.2" r="0.9" fill="#ffffff" opacity="0.7" />
+              <path d="M 55 78.5 Q 60 82.5 65 78.5" stroke="#3a231c" stroke-width="2.4" stroke-linecap="round" fill="none" />
+            </g>
+            <g class="face-hit">
+              <path d="M 36 55 L 47 60 L 36 65" stroke="#1b1412" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+              <path d="M 84 55 L 73 60 L 84 65" stroke="#1b1412" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+              <circle cx="60" cy="79.5" r="3.4" fill="#3a231c" />
+              <path d="M 32 22 L 34 27 L 39 29 L 34 31 L 32 36 L 30 31 L 25 29 L 30 27 Z" fill="#fff2a6" />
+              <path d="M 88 18 L 89.5 22 L 93.5 23.5 L 89.5 25 L 88 29 L 86.5 25 L 82.5 23.5 L 86.5 22 Z" fill="#ffd059" />
+            </g>
+            <ellipse cx="60" cy="70" rx="6.6" ry="4.7" fill="#231613" />
+            <ellipse cx="58" cy="68.5" rx="2.2" ry="1.15" fill="#ffffff" opacity="0.6" />
+          </svg>`;
+      }
+
+      class SoundEngine {
+        constructor() { this.ctx = null; this.muted = false; }
+        unlock() {
+          if (this.muted) return;
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        }
+        toggle() { this.muted = !this.muted; if (!this.muted) this.unlock(); return this.muted; }
+        playHit(isGold, combo) {
+          if (this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const punchOsc = this.ctx.createOscillator();
+          const punchGain = this.ctx.createGain();
+          punchOsc.type = 'triangle';
+          punchOsc.frequency.setValueAtTime(isGold ? 210 : 170, now);
+          punchOsc.frequency.exponentialRampToValueAtTime(48, now + 0.09);
+          punchGain.gain.setValueAtTime(0.32, now);
+          punchGain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+          punchOsc.connect(punchGain).connect(this.ctx.destination);
+          punchOsc.start(now); punchOsc.stop(now + 0.1);
+          const pitchBoost = Math.min(combo, 12) * 26;
+          if (isGold) {
+            [880, 1174.66, 1567.98].forEach((freq, i) => {
+              const osc = this.ctx.createOscillator();
+              const gain = this.ctx.createGain();
+              osc.type = 'sine';
+              const t = now + i * 0.042;
+              osc.frequency.setValueAtTime(freq, t);
+              gain.gain.setValueAtTime(0.16, t);
+              gain.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+              osc.connect(gain).connect(this.ctx.destination);
+              osc.start(t); osc.stop(t + 0.25);
+            });
+          } else {
+            const popOsc = this.ctx.createOscillator();
+            const popGain = this.ctx.createGain();
+            popOsc.type = 'sine';
+            popOsc.frequency.setValueAtTime(460 + pitchBoost, now);
+            popOsc.frequency.exponentialRampToValueAtTime(690 + pitchBoost, now + 0.08);
+            popGain.gain.setValueAtTime(0.18, now);
+            popGain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+            popOsc.connect(popGain).connect(this.ctx.destination);
+            popOsc.start(now); popOsc.stop(now + 0.12);
+          }
+        }
+        playMiss() {
+          if (this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(125, now);
+          osc.frequency.exponentialRampToValueAtTime(75, now + 0.07);
+          gain.gain.setValueAtTime(0.11, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+          osc.connect(gain).connect(this.ctx.destination);
+          osc.start(now); osc.stop(now + 0.085);
+        }
+        playTick() {
+          if (this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(920, now);
+          gain.gain.setValueAtTime(0.06, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+          osc.connect(gain).connect(this.ctx.destination);
+          osc.start(now); osc.stop(now + 0.055);
+        }
+        playFinish(isNewRecord) {
+          if (this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const notes = isNewRecord ? [523.25, 659.25, 783.99, 1046.5] : [523.25, 659.25, 783.99];
+          notes.forEach((freq, i) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            const t = now + i * 0.085;
+            osc.frequency.setValueAtTime(freq, t);
+            gain.gain.setValueAtTime(0.15, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
+            osc.connect(gain).connect(this.ctx.destination);
+            osc.start(t); osc.stop(t + 0.38);
+          });
+        }
+      }
+
+      class ParticleSystem {
+        constructor(canvas) {
+          this.canvas = canvas;
+          this.ctx = canvas.getContext('2d');
+          this.particles = [];
+          this.rafId = null;
+          this.resize();
+          window.addEventListener('resize', () => this.resize());
+        }
+        resize() {
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          this.width = window.innerWidth;
+          this.height = window.innerHeight;
+          this.canvas.width = Math.floor(this.width * dpr);
+          this.canvas.height = Math.floor(this.height * dpr);
+          this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        burst(x, y, isGold) {
+          const count = isGold ? 24 : 14;
+          const palette = isGold ? ['#fff7c2','#ffd159','#f5a623','#ffffff'] : ['#ffd9c7','#f06543','#ff9975','#fff4e8'];
+          this.particles.push({ type:'ring', x, y, radius:10, maxRadius: isGold?64:44,
+            color: isGold?'#ffd159':'#f06543', alpha:0.9, life:0, maxLife: isGold?22:16 });
+          for (let i = 0; i < count; i++) {
+            const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
+            const speed = (isGold ? 4.2 : 3.2) + Math.random() * (isGold ? 5.5 : 4.2);
+            this.particles.push({
+              type: isGold && i % 3 === 0 ? 'star' : 'dot', x, y,
+              vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 1.8,
+              size: (isGold ? 3.2 : 2.5) + Math.random() * 3.4,
+              color: palette[i % palette.length],
+              rotation: Math.random() * Math.PI * 2, vRot: (Math.random() - 0.5) * 0.25,
+              life: 0, maxLife: 24 + Math.random() * 18
+            });
+          }
+          if (!this.rafId) this.loop();
+        }
+        loop() {
+          const ctx = this.ctx;
+          ctx.clearRect(0, 0, this.width, this.height);
+          for (let i = this.particles.length - 1; i >= 0; i--) {
+            const p = this.particles[i];
+            p.life++;
+            const progress = p.life / p.maxLife;
+            if (progress >= 1) { this.particles.splice(i, 1); continue; }
+            const alpha = 1 - progress * progress;
+            if (p.type === 'ring') {
+              const r = p.radius + (p.maxRadius - p.radius) * (1 - Math.pow(1 - progress, 3));
+              ctx.save(); ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+              ctx.strokeStyle = p.color; ctx.globalAlpha = alpha * 0.7;
+              ctx.lineWidth = 2.5 * (1 - progress); ctx.stroke(); ctx.restore();
+            } else {
+              p.x += p.vx; p.y += p.vy; p.vx *= 0.94; p.vy = p.vy * 0.94 + 0.22; p.rotation += p.vRot;
+              ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rotation);
+              ctx.globalAlpha = alpha; ctx.fillStyle = p.color;
+              const s = p.size * (1 - progress * 0.45);
+              if (p.type === 'star') {
+                ctx.beginPath();
+                for (let k = 0; k < 4; k++) {
+                  const a = (k * Math.PI) / 2;
+                  ctx.lineTo(Math.cos(a) * s * 1.6, Math.sin(a) * s * 1.6);
+                  ctx.lineTo(Math.cos(a + Math.PI / 4) * s * 0.5, Math.sin(a + Math.PI / 4) * s * 0.5);
+                }
+                ctx.closePath(); ctx.fill();
+              } else {
+                ctx.beginPath(); ctx.arc(0, 0, s, 0, Math.PI * 2); ctx.fill();
+              }
+              ctx.restore();
+            }
+          }
+          if (this.particles.length > 0) this.rafId = requestAnimationFrame(() => this.loop());
+          else this.rafId = null;
+        }
+      }
+
+      const gridEl = document.getElementById('grid');
+      const chassisEl = document.getElementById('board-chassis');
+      const scoreEl = document.getElementById('score-val');
+      const timeEl = document.getElementById('time-val');
+      const timeFillEl = document.getElementById('time-fill');
+      const bestEl = document.getElementById('best-val');
+      const statusDotEl = document.getElementById('status-dot');
+      const phaseBarsEl = document.getElementById('phase-bars');
+      const phaseTextEl = document.getElementById('phase-text');
+      const comboPillEl = document.getElementById('combo-pill');
+      const floatLayerEl = document.getElementById('float-layer');
+      const overlayEl = document.getElementById('overlay');
+      const viewStartEl = document.getElementById('view-start');
+      const viewEndEl = document.getElementById('view-end');
+      const endBadgeEl = document.getElementById('end-badge');
+      const endScoreEl = document.getElementById('end-score');
+      const endNormalEl = document.getElementById('end-normal');
+      const endGoldEl = document.getElementById('end-gold');
+      const endComboEl = document.getElementById('end-combo');
+      const startBtn = document.getElementById('start-btn');
+      const restartBtn = document.getElementById('restart-btn');
+      const soundBtn = document.getElementById('sound-btn');
+      const soundIconOn = document.getElementById('sound-icon-on');
+      const soundIconOff = document.getElementById('sound-icon-off');
+      const sound = new SoundEngine();
+      const particles = new ParticleSystem(document.getElementById('fx-canvas'));
+
+      const holes = [];
+      let state = {
+        running: false, score: 0, highScore: loadHighScore(), startTime: 0,
+        lastWholeSecond: GAME_DURATION, combo: 0, maxCombo: 0,
+        normalHits: 0, goldHits: 0, spawnTimer: null, rafTimer: null
+      };
+
+      function loadHighScore() {
+        try {
+          const val = parseInt(localStorage.getItem(STORAGE_KEY), 10);
+          return Number.isFinite(val) && val > 0 ? val : 0;
+        } catch { return 0; }
+      }
+      function saveHighScore(val) {
+        try { localStorage.setItem(STORAGE_KEY, String(val)); } catch {}
+      }
+
+      function initBoard() {
+        document.getElementById('preview-normal').innerHTML = createMoleSVG('normal');
+        document.getElementById('preview-gold').innerHTML = createMoleSVG('gold');
+        bestEl.textContent = state.highScore;
+        const frag = document.createDocumentFragment();
+        for (let i = 0; i < HOLE_COUNT; i++) {
+          const holeEl = document.createElement('div');
+          holeEl.className = 'hole';
+          holeEl.dataset.index = i;
+          holeEl.innerHTML = `
+            <div class="hole-pit"><div class="hole-glow"></div></div>
+            <div class="mole-clip"><div class="mole">${createMoleSVG('dynamic')}</div></div>
+            <div class="hole-lip"></div>
+            <div class="hit-ring"></div>`;
+          const holeObj = { index: i, el: holeEl, ringEl: holeEl.querySelector('.hit-ring'),
+            active: false, hit: false, isGold: false, hideTimer: null, cooldownUntil: 0 };
+          holeEl.addEventListener('pointerdown', (e) => { e.preventDefault(); handleHoleTap(holeObj, e); });
+          holes.push(holeObj);
+          frag.appendChild(holeEl);
+        }
+        gridEl.appendChild(frag);
+      }
+
+      function triggerRing(ringEl, cls) {
+        ringEl.className = 'hit-ring';
+        void ringEl.offsetWidth;
+        ringEl.classList.add(cls);
+      }
+      function triggerChassisShake(isGold) {
+        chassisEl.classList.remove('shake-sm', 'shake-lg');
+        void chassisEl.offsetWidth;
+        chassisEl.classList.add(isGold ? 'shake-lg' : 'shake-sm');
+      }
+      function spawnFloatText(x, y, text, isGold) {
+        const el = document.createElement('div');
+        el.className = `float-score ${isGold ? 'gold' : 'normal'}`;
+        el.textContent = text;
+        el.style.left = `${x}px`;
+        el.style.top = `${y}px`;
+        floatLayerEl.appendChild(el);
+        el.addEventListener('animationend', () => el.remove(), { once: true });
+      }
+      function bumpScoreDisplay(isGold) {
+        scoreEl.classList.remove('bump', 'gold-bump');
+        void scoreEl.offsetWidth;
+        scoreEl.classList.add(isGold ? 'gold-bump' : 'bump');
+      }
+      function updateComboUI() {
+        if (state.combo >= 3) {
+          comboPillEl.textContent = `COMBO ×${state.combo}`;
+          comboPillEl.classList.add('is-visible');
+        } else comboPillEl.classList.remove('is-visible');
+      }
+
+      function handleHoleTap(hole, event) {
+        if (!state.running) return;
+        if (hole.active && !hole.hit) {
+          hole.hit = true;
+          clearTimeout(hole.hideTimer);
+          const isGold = hole.isGold;
+          const pts = isGold ? SCORE_GOLD : SCORE_NORMAL;
+          state.score += pts;
+          state.combo += 1;
+          if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+          if (isGold) state.goldHits += 1; else state.normalHits += 1;
+          scoreEl.textContent = state.score;
+          bumpScoreDisplay(isGold);
+          if (state.score > state.highScore) {
+            state.highScore = state.score;
+            bestEl.textContent = state.highScore;
+            saveHighScore(state.highScore);
+          }
+          updateComboUI();
+          hole.el.classList.add('is-hit');
+          triggerRing(hole.ringEl, isGold ? 'pulse-gold' : 'pulse-normal');
+          triggerChassisShake(isGold);
+          const rect = hole.el.getBoundingClientRect();
+          const cx = event.clientX || (rect.left + rect.width / 2);
+          const cy = event.clientY || (rect.top + rect.height * 0.45);
+          particles.burst(cx, cy, isGold);
+          spawnFloatText(cx, cy - 12, `+${pts}`, isGold);
+          sound.playHit(isGold, state.combo);
+          if (navigator.vibrate) navigator.vibrate(isGold ? [20, 25, 25] : 14);
+          hole.hideTimer = setTimeout(() => hideHole(hole), 210);
+        } else if (!hole.active) {
+          state.combo = 0;
+          updateComboUI();
+          triggerRing(hole.ringEl, 'pulse-miss');
+          sound.playMiss();
+        }
+      }
+
+      function hideHole(hole) {
+        clearTimeout(hole.hideTimer);
+        hole.active = false; hole.hit = false; hole.isGold = false;
+        hole.cooldownUntil = performance.now() + 260;
+        hole.el.classList.remove('is-active', 'is-hit', 'is-gold');
+      }
+
+      function getDifficultyParams(elapsedSec) {
+        const p = Math.min(Math.max(elapsedSec / GAME_DURATION, 0), 1);
+        const spawnInterval = Math.round(900 - 560 * Math.pow(p, 0.85));
+        const stayDuration = Math.round(1220 - 660 * Math.pow(p, 0.9));
+        const maxConcurrent = p < 0.3 ? 2 : (p < 0.72 ? 3 : 4);
+        const goldChance = 0.16 + 0.08 * p;
+        return { p, spawnInterval, stayDuration, maxConcurrent, goldChance };
+      }
+
+      function scheduleNextSpawn() {
+        if (!state.running) return;
+        const elapsed = (performance.now() - state.startTime) / 1000;
+        const { spawnInterval } = getDifficultyParams(elapsed);
+        const jitter = (Math.random() - 0.5) * spawnInterval * 0.28;
+        state.spawnTimer = setTimeout(() => {
+          if (!state.running) return;
+          spawnMole();
+          scheduleNextSpawn();
+        }, Math.max(220, spawnInterval + jitter));
+      }
+
+      function spawnMole() {
+        const now = performance.now();
+        const elapsed = (now - state.startTime) / 1000;
+        const { stayDuration, maxConcurrent, goldChance } = getDifficultyParams(elapsed);
+        const activeCount = holes.reduce((acc, h) => acc + (h.active ? 1 : 0), 0);
+        if (activeCount >= maxConcurrent) return;
+        const available = holes.filter((h) => !h.active && now >= h.cooldownUntil);
+        if (available.length === 0) return;
+        const target = available[Math.floor(Math.random() * available.length)];
+        const isGold = Math.random() < goldChance;
+        target.active = true; target.hit = false; target.isGold = isGold;
+        target.el.classList.remove('is-hit');
+        target.el.classList.toggle('is-gold', isGold);
+        target.el.classList.add('is-active');
+        const life = isGold ? Math.max(460, stayDuration * 0.88) : stayDuration;
+        target.hideTimer = setTimeout(() => {
+          if (target.active && !target.hit) hideHole(target);
+        }, life);
+      }
+
+      function tick() {
+        if (!state.running) return;
+        const elapsed = (performance.now() - state.startTime) / 1000;
+        const remaining = Math.max(0, GAME_DURATION - elapsed);
+        const wholeSec = Math.ceil(remaining);
+        timeFillEl.style.transform = `scaleX(${remaining / GAME_DURATION})`;
+        if (wholeSec !== state.lastWholeSecond) {
+          state.lastWholeSecond = wholeSec;
+          timeEl.textContent = wholeSec;
+          const urgent = wholeSec <= 10 && wholeSec > 0;
+          timeEl.classList.toggle('is-urgent', urgent);
+          timeFillEl.classList.toggle('is-urgent', urgent);
+          if (wholeSec <= 5 && wholeSec > 0) sound.playTick();
+        }
+        if (elapsed < 20) {
+          phaseBarsEl.dataset.level = '1';
+          phaseTextEl.textContent = 'PACE · NORMAL';
+          statusDotEl.className = 'brand-dot is-playing';
+        } else if (elapsed < 45) {
+          phaseBarsEl.dataset.level = '2';
+          phaseTextEl.textContent = 'PACE · SPEED UP';
+          statusDotEl.className = 'brand-dot is-playing';
+        } else {
+          phaseBarsEl.dataset.level = '3';
+          phaseTextEl.textContent = 'PACE · FRENZY';
+          statusDotEl.className = 'brand-dot is-frenzy';
+        }
+        if (remaining <= 0) endGame();
+        else state.rafTimer = requestAnimationFrame(tick);
+      }
+
+      function startGame() {
+        sound.unlock();
+        clearTimeout(state.spawnTimer);
+        cancelAnimationFrame(state.rafTimer);
+        holes.forEach(hideHole);
+        state.running = true;
+        state.score = 0; state.combo = 0; state.maxCombo = 0;
+        state.normalHits = 0; state.goldHits = 0;
+        state.startTime = performance.now();
+        state.lastWholeSecond = GAME_DURATION;
+        state.prevBestBeforeRound = state.highScore;
+        scoreEl.textContent = '0';
+        timeEl.textContent = String(GAME_DURATION);
+        timeEl.classList.remove('is-urgent');
+        timeFillEl.classList.remove('is-urgent');
+        timeFillEl.style.transform = 'scaleX(1)';
+        updateComboUI();
+        overlayEl.classList.add('is-hidden');
+        setTimeout(() => { if (state.running) spawnMole(); }, 180);
+        scheduleNextSpawn();
+        state.rafTimer = requestAnimationFrame(tick);
+      }
+
+      function endGame() {
+        state.running = false;
+        clearTimeout(state.spawnTimer);
+        cancelAnimationFrame(state.rafTimer);
+        holes.forEach(hideHole);
+        timeEl.textContent = '0';
+        timeEl.classList.remove('is-urgent');
+        timeFillEl.style.transform = 'scaleX(0)';
+        statusDotEl.className = 'brand-dot';
+        phaseTextEl.textContent = 'FINISHED';
+        comboPillEl.classList.remove('is-visible');
+        const isNewRecord = state.score > 0 && state.score > state.prevBestBeforeRound;
+        if (state.score > state.highScore) {
+          state.highScore = state.score;
+          bestEl.textContent = state.highScore;
+          saveHighScore(state.highScore);
+        }
+        sound.playFinish(isNewRecord);
+        viewStartEl.style.display = 'none';
+        viewEndEl.style.display = 'block';
+        endBadgeEl.textContent = isNewRecord ? 'NEW RECORD' : 'TIME UP';
+        endBadgeEl.classList.toggle('is-record', isNewRecord);
+        endScoreEl.classList.toggle('is-record', isNewRecord);
+        endNormalEl.textContent = state.normalHits;
+        endGoldEl.textContent = state.goldHits;
+        endComboEl.textContent = state.maxCombo;
+        animateCountUp(endScoreEl, state.score, 480);
+        overlayEl.classList.remove('is-hidden');
+        if (isNewRecord) {
+          const rect = chassisEl.getBoundingClientRect();
+          particles.burst(rect.left + rect.width * 0.35, rect.top + rect.height * 0.38, true);
+          setTimeout(() => {
+            particles.burst(rect.left + rect.width * 0.65, rect.top + rect.height * 0.34, true);
+          }, 160);
+        }
+      }
+
+      function animateCountUp(el, target, duration) {
+        const start = performance.now();
+        function step(now) {
+          const t = Math.min((now - start) / duration, 1);
+          const eased = 1 - Math.pow(1 - t, 3);
+          el.textContent = Math.round(target * eased);
+          if (t < 1) requestAnimationFrame(step);
+        }
+        requestAnimationFrame(step);
+      }
+
+      startBtn.addEventListener('click', startGame);
+      restartBtn.addEventListener('click', startGame);
+      soundBtn.addEventListener('click', () => {
+        const muted = sound.toggle();
+        soundBtn.classList.toggle('is-muted', muted);
+        soundIconOn.style.display = muted ? 'none' : 'block';
+        soundIconOff.style.display = muted ? 'block' : 'none';
+      });
+      window.addEventListener('keydown', (e) => {
+        if ((e.code === 'Space' || e.code === 'Enter') && !state.running) {
+          e.preventDefault();
+          startGame();
+        }
+      });
+
+      initBoard();
+    })();
+  </script>
 </body>
 </html>
