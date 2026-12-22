@@ -12,8 +12,8 @@
   <header class="topbar">
     <h1>🌸 插花小筑<small id="workName"></small></h1>
     <div class="actions">
+      <button id="btnRandom" class="ghost accent-ghost" title="不会搭配？随机生成一束完整花单">✨ 随机花单</button>
       <button id="btnGallery" class="ghost">作品集</button>
-      <button id="btnUndo" class="ghost" disabled>撤销</button>
       <button id="btnClear" class="ghost">清空</button>
       <button id="btnSave" class="primary">保存作品</button>
     </div>
@@ -21,22 +21,45 @@
 
   <main class="stage-wrap" id="stageWrap">
     <canvas id="stage"></canvas>
-    <div class="empty-tip" id="emptyTip">点下方的花，把它插进花瓶吧</div>
+    <div class="stage-tools">
+      <button id="btnUndo" title="撤销（Ctrl+Z）" aria-label="撤销" disabled>↶</button>
+      <button id="btnRedo" title="重做（Ctrl+Y / Ctrl+Shift+Z）" aria-label="重做" disabled>↷</button>
+      <i class="sep"></i>
+      <button id="btnBreeze" class="tg" title="微风摇曳" aria-label="微风摇曳">🍃</button>
+      <button id="btnSound" class="tg" title="音效" aria-label="音效">🔊</button>
+    </div>
+    <div class="flash" id="flash"></div>
+    <div class="recipe-card hidden" id="recipeCard">
+      <div class="rc-top">
+        <strong id="rcTitle">随机花单</strong>
+        <div class="rc-acts">
+          <button id="rcNext" type="button">换一束</button>
+          <button id="rcClose" type="button" aria-label="收起花单">×</button>
+        </div>
+      </div>
+      <div class="rc-list" id="rcList"></div>
+      <div class="rc-tip" id="rcTip"></div>
+    </div>
+    <div class="empty-tip" id="emptyTip">点下方的花插进花瓶，或点右上角「随机花单」来一束灵感</div>
     <div class="loading" id="loading">花园准备中…</div>
   </main>
 
   <section class="panel">
     <div class="selbar">
-      <div class="hint" id="selHint">把花材从下方（电脑端在右侧）拖进花瓶；点选后：拖动移动，拖白色圆点旋转，拖虚线框边缘或滚轮缩放</div>
+      <div class="hint" id="selHint">把花材从下方（电脑端在右侧）拖进花瓶；点选后：拖动移动，拖白色圆点旋转，拖四角手柄或滚轮缩放；Ctrl+Z 撤销 · Ctrl+Y 重做</div>
       <div class="ctrls hidden" id="selCtrls">
         <div class="sliders">
           <label>旋转<input type="range" id="rotRange" min="-180" max="180" value="0"></label>
           <label>大小<input type="range" id="sizeRange" min="30" max="300" value="100"></label>
+          <label id="hueWrap">色调<input type="range" id="hueRange" min="-60" max="60" value="0"></label>
         </div>
         <textarea id="cardText" class="hidden" rows="2" maxlength="60" placeholder="在小卡片上写点什么…"></textarea>
+        <div class="chips hidden" id="cardStyles"></div>
         <div class="btns">
-          <button id="bBack">放后面</button>
-          <button id="bFwd">放前面</button>
+          <button id="bBottom" title="移到最后面">置底</button>
+          <button id="bBack" title="往后挪一层">后移</button>
+          <button id="bFwd" title="往前挪一层">前移</button>
+          <button id="bTop" title="移到最前面">置顶</button>
           <button id="bFlip">翻转</button>
           <button id="bDup">复制</button>
           <button id="bDel" class="danger">删除</button>
@@ -51,6 +74,7 @@
       <button data-tab="deco">点缀</button>
       <button data-tab="bg">背景</button>
     </nav>
+    <div class="chips filters hidden" id="filters"></div>
     <div class="tray" id="tray"></div>
   </section>
 </div>
@@ -99,7 +123,7 @@
 
 <div class="toast hidden" id="toast"></div>
 
-<script src="js/assets-data-1.js"></script><script src="js/assets-data-2.js"></script><script src="js/assets-data-3.js"></script><script src="js/assets-data-4.js"></script><script src="js/assets-data-5.js"></script><script src="js/assets-data-6.js"></script><script src="js/assets-data-7.js"></script><script src="js/assets-data-8.js"></script><script src="js/assets-data-9.js"></script><script src="js/assets-data-10.js"></script><script src="js/assets-data-11.js"></script>
+<script src="js/assets-data.js"></script>
 <script src="js/scenes.js"></script>
 <script src="js/app.js"></script>
 </body>
